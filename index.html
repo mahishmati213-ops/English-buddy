@@ -1,0 +1,219 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#3157d5">
+<title>English Buddy</title>
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#18213a;background:#f4f6fc}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;justify-content:center}
+.app{width:min(100%,720px);min-height:100vh;background:white;display:flex;flex-direction:column}
+header{padding:22px 20px;background:#3157d5;color:white}
+h1{margin:0;font-size:25px}
+header p{margin:5px 0 0;opacity:.9}
+main{padding:18px;display:flex;flex-direction:column;gap:14px;flex:1}
+.intro{background:#eef2ff;border-radius:16px;padding:14px;color:#263b83;font-size:14px}
+#chat{display:flex;flex-direction:column;gap:12px;flex:1}
+.msg{max-width:85%;padding:12px 14px;border-radius:17px;line-height:1.45;white-space:pre-wrap}
+.bot{align-self:flex-start;background:#f0f2f7}
+.you{align-self:flex-end;background:#3157d5;color:white}
+.controls{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+button{border:0;border-radius:14px;padding:13px 16px;font-size:15px;font-weight:650;cursor:pointer}
+#talk{background:#3157d5;color:white;flex:1}
+#send{background:#e8edff;color:#2445b4}
+#stop{background:#f0f2f7;color:#29334d}
+#review{background:#e8f5ed;color:#17653a;width:100%}
+#feedback{background:#fff8e8;border:1px solid #f0dfb7;border-radius:14px;padding:13px;font-size:14px;line-height:1.5}
+#feedback h2{font-size:16px;margin:0 0 8px}
+input{width:100%;padding:14px;border:1px solid #d6dbea;border-radius:13px;font-size:16px}
+.status{font-size:13px;color:#64708b;min-height:18px}
+.note{font-size:12px;color:#6b7489;line-height:1.45}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+<h1>English Buddy</h1>
+<p>Your friendly everyday conversation partner</p>
+</header>
+<main>
+<div class="intro">Talk naturally about your day, work, friends, food, and everyday life. English Buddy will keep the conversation going.</div>
+<label for="language" style="font-weight:650;font-size:14px">Conversation language</label>
+<select id="language" style="padding:12px;border:1px solid #d6dbea;border-radius:12px;font-size:15px;background:white">
+<option value="en" selected>English</option>
+<option value="hi">हिन्दी (Hindi)</option>
+</select>
+<div id="chat" aria-live="polite">
+<div class="msg bot">Hi! I'm English Buddy. 😊 How is your day going?</div>
+</div>
+<div class="status" id="status">Type a message or tap “Talk”.</div>
+<input id="message" placeholder="Type what you want to say…" autocomplete="off">
+<div class="controls">
+<button id="talk">🎙️ Talk</button>
+<button id="send">Send</button>
+<button id="stop">Stop voice</button>
+</div>
+<button id="review">End conversation &amp; review my English</button>
+<section id="feedback" hidden aria-live="polite">
+<h2>Your private language feedback</h2>
+<div id="feedbackBody"></div>
+</section>
+<div class="note">Feedback is shown separately after you end the conversation, so it does not interrupt the chat. This starter uses example correction rules; full AI grammar feedback and open-ended conversation need a secure AI service connection.</div>
+</main>
+</div>
+<script>
+const chat=document.querySelector('#chat');
+const input=document.querySelector('#message');
+const statusEl=document.querySelector('#status');
+const userTurns=[];
+
+function add(text,who){
+ const d=document.createElement('div');
+ d.className='msg '+who;
+ d.textContent=text;
+ chat.appendChild(d);
+ d.scrollIntoView({behavior:'smooth',block:'end'});
+}
+
+function currentLanguage(){
+ return document.querySelector('#language').value;
+}
+
+function speak(text){
+ if(!('speechSynthesis' in window))return;
+ speechSynthesis.cancel();
+ const u=new SpeechSynthesisUtterance(text);
+ u.lang=currentLanguage()==='hi'?'hi-IN':'en-IN';
+ u.rate=.88;
+ speechSynthesis.speak(u);
+}
+
+function replyTo(text){
+ const s=text.toLowerCase();
+ let r;
+
+ if(currentLanguage()==='hi'){
+  if(/नमस्ते|हेलो|हाय|hello|hi|hey/.test(s))
+   r="नमस्ते! आपसे बात करके अच्छा लगा। आज आपका दिन कैसा रहा?";
+  else if(/अच्छा|बढ़िया|ठीक|खुश/.test(s))
+   r="यह सुनकर अच्छा लगा! आज ऐसा क्या हुआ जिससे आपका दिन अच्छा बना?";
+  else if(/थका|बुरा|मुश्किल|परेशान/.test(s))
+   r="यह सुनकर अफ़सोस हुआ। क्या आप बताना चाहेंगे कि क्या हुआ?";
+  else
+   r="अच्छा, मुझे थोड़ा और बताइए। इससे आपको कैसा महसूस हुआ?";
+ } else {
+  if(/hello|hi|hey/.test(s))
+   r="Hey! It's nice to talk with you. What have you been up to today?";
+  else if(/good|great|fine|well/.test(s))
+   r="That's good to hear! What made today a good day?";
+  else if(/bad|tired|hard|difficult/.test(s))
+   r="I'm sorry it's been that way. Do you want to tell me what happened?";
+  else if(/work|office|job|study|class/.test(s))
+   r="Tell me a little more about it. What was the most interesting part of your day?";
+  else if(/food|lunch|dinner|breakfast|eat/.test(s))
+   r="That sounds interesting! What did you have, or what would you like to eat?";
+  else
+   r="I see. Tell me more about that. How did it make you feel?";
+ }
+
+ add(r,'bot');
+ speak(r);
+}
+
+function send(){
+ const t=input.value.trim();
+ if(!t)return;
+ userTurns.push(t);
+ add(t,'you');
+ input.value='';
+ replyTo(t);
+}
+
+function reviewFeedback(){
+ const panel=document.querySelector('#feedback');
+ const body=document.querySelector('#feedbackBody');
+
+ if(!userTurns.length){
+  body.textContent="There are no messages to review yet. Have a conversation first.";
+  panel.hidden=false;
+  return;
+ }
+
+ const corrections=[];
+ const rules=[
+  [/\b(it) going\b/i,"It's going","Add the helping verb “is” (or contraction “it's”)."],
+  [/\byesterday i go\b/i,"Yesterday I went","Use the past-tense verb “went” with “yesterday”."],
+  [/\bi am agree\b/i,"I agree","“Agree” is a verb, so don't use “am” before it."],
+  [/\bi didn't went\b/i,"I didn't go","After “didn't”, use the base form “go”."],
+  [/\bshe go\b/i,"She goes","With “he”, “she”, or “it” in the present simple, add -s or -es."],
+  [/\bhe don't\b/i,"He doesn't","Use “doesn't” with he, she, or it."]
+ ];
+
+ for(const original of userTurns){
+  for(const [pattern,corrected,why] of rules){
+   if(pattern.test(original)){
+    const item=original+" → "+corrected+"<br><span style='color:#59647a'>"+why+"</span>";
+    if(!corrections.some(x=>x===item))corrections.push(item);
+   }
+  }
+ }
+
+ if(!corrections.length){
+  body.textContent="Nice work! This starter did not detect any of its example grammar patterns. A full AI feedback engine will be able to check more grammar, word choice, and sentence structure.";
+ } else {
+  body.innerHTML=corrections.map(x=>"<p>"+x+"</p>").join("");
+ }
+
+ panel.hidden=false;
+ panel.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+document.querySelector('#send').onclick=send;
+document.querySelector('#review').onclick=reviewFeedback;
+input.addEventListener('keydown',e=>{
+ if(e.key==='Enter')send();
+});
+
+document.querySelector('#stop').onclick=()=>{
+ if('speechSynthesis' in window)speechSynthesis.cancel();
+ statusEl.textContent='Voice stopped.';
+};
+
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+
+document.querySelector('#talk').onclick=()=>{
+ if(!SR){
+  statusEl.textContent='Voice recognition is not supported in this browser. You can type instead.';
+  return;
+ }
+
+ const rec=new SR();
+ rec.lang=currentLanguage()==='hi'?'hi-IN':'en-IN';
+ rec.interimResults=false;
+ rec.maxAlternatives=1;
+ statusEl.textContent='Listening… speak now.';
+
+ rec.onresult=e=>{
+  input.value=e.results[0][0].transcript;
+  statusEl.textContent='I heard you. Sending your message…';
+  send();
+  statusEl.textContent='Your turn — keep chatting!';
+ };
+
+ rec.onerror=e=>{
+  statusEl.textContent='Could not hear that clearly ('+e.error+'). Please try again or type.';
+ };
+
+ rec.onend=()=>{
+  if(statusEl.textContent==='Listening… speak now.')
+   statusEl.textContent='Tap Talk and try again.';
+ };
+
+ rec.start();
+};
+</script>
+</body>
+</html>
